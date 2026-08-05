@@ -18,7 +18,7 @@ spec:
         paths:
           - path: /
             pathType: Prefix
-            backend: { service: { name: frontend, port: { number: 80 } } }
+            backend: { service: { name: web, port: { number: 80 } } }
     - host: api.spg.xyz
       http:
         paths:

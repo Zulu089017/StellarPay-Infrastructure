@@ -11,7 +11,7 @@ spec:
         - name: api
           image: spg/api:latest
           # SECRETS: provision an `api-env` Secret out-of-band (see
-          # api/.env.example) containing DATABASE_URL, STELLAR_RPC,
+          # apps/api/.env.example) containing DATABASE_URL, STELLAR_RPC,
           # STELLAR_NETWORK_PASSPHRASE, STELLAR_CONTROLLER, PORT, HOST,
           # LOG_LEVEL. NOTE: CORS_ORIGINS must be a comma-separated list of
           # allowed origins (e.g. https://spg.xyz), NEVER "*", in

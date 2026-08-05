@@ -11,7 +11,7 @@ spec:
         - name: indexer
           image: spg/indexer:latest
           # SECRETS: provision an `indexer-env` Secret out-of-band (see
-          # indexer/.env.example) containing DATABASE_URL, STELLAR_RPC,
+          # services/indexer/.env.example) containing DATABASE_URL, STELLAR_RPC,
           # STELLAR_CONTROLLER, ETHEREUM_RPC, ETHEREUM_BRIDGE, etc.
           envFrom: [{ secretRef: { name: indexer-env } }]
           ports: [{ containerPort: 4200 }]

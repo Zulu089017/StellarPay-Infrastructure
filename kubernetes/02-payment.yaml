@@ -1,8 +1,8 @@
 # Bridge middleware Deployment.
 #
-# SECRETS: this file must NOT contain credentials. The `bridge-env` Secret is
+# SECRETS: this file must NOT contain credentials. The `payment-env` Secret is
 # referenced below via `envFrom` and must be provisioned out-of-band BEFORE
-# applying this manifest. Required keys (see bridge/.env.example):
+# applying this manifest. Required keys (see services/payment/.env.example):
 #
 #   DATABASE_URL, ETHEREUM_RPC, POLYGON_RPC, SOLANA_RPC,
 #   ETHEREUM_BRIDGE, POLYGON_BRIDGE,
@@ -11,11 +11,11 @@
 #   ed25519 secret keys), ATTESTER_THRESHOLD, LOG_LEVEL, POLL_INTERVAL_MS, PORT
 #
 # Provision with:
-#   kubectl create secret generic bridge-env --namespace spg --from-env-file=bridge/.env
+#   kubectl create secret generic payment-env --namespace spg --from-env-file=services/payment/.env
 # In production use Sealed Secrets / External Secrets (never plaintext).
 apiVersion: apps/v1
 kind: Deployment
-metadata: { name: bridge, namespace: spg }
+metadata: { name: payment, namespace: spg }
 spec:
   replicas: 1
   selector: { matchLabels: { app: bridge } }
@@ -23,9 +23,9 @@ spec:
     metadata: { labels: { app: bridge } }
     spec:
       containers:
-        - name: bridge
-          image: spg/bridge:latest
-          envFrom: [{ secretRef: { name: bridge-env } }]
+        - name: payment
+          image: spg/payment:latest
+          envFrom: [{ secretRef: { name: payment-env } }]
           ports: [{ containerPort: 4100 }]
           resources:
             requests: { cpu: "200m", memory: "256Mi" }
