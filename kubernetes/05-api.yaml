@@ -7,9 +7,11 @@ spec:
   template:
     metadata: { labels: { app: api } }
     spec:
+      terminationGracePeriodSeconds: 30
       containers:
         - name: api
           image: ghcr.io/stellarpay/api:0.1.0
+          imagePullPolicy: IfNotPresent
           # SECRETS: provision an `api-env` Secret out-of-band (see
           # StellarPay-Backend apps/api/.env.example) containing DATABASE_URL,
           # STELLAR_RPC, STELLAR_NETWORK_PASSPHRASE, STELLAR_CONTROLLER, PORT,

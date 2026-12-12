@@ -7,18 +7,20 @@ spec:
   template:
     metadata: { labels: { app: frontend } }
     spec:
+      terminationGracePeriodSeconds: 30
       containers:
         - name: web
           # The frontend is normally served by Vercel. This manifest is for
           # clusters that host it themselves.
           image: ghcr.io/stellarpay/frontend:0.1.0
+          imagePullPolicy: IfNotPresent
           env:
             # PLACEHOLDER: replace with the origin that serves the API
             # (API_URL below) before applying.
             - name: NEXT_PUBLIC_API_URL
               value: https://api.example.org
             - name: NEXT_PUBLIC_STELLAR_RPC
-              value: https://horizon-testnet.stellar.org
+              value: https://soroban-testnet.stellar.org
             - name: NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE
               value: Test SDF Network ; September 2015
             - name: NEXT_PUBLIC_STELLAR_CONTROLLER
@@ -27,6 +29,10 @@ spec:
           resources:
             requests: { cpu: "100m", memory: "256Mi" }
             limits: { cpu: "500m", memory: "512Mi" }
+          livenessProbe:
+            httpGet: { path: /, port: 3000 }
+            initialDelaySeconds: 20
+            periodSeconds: 15
           readinessProbe:
             httpGet: { path: /, port: 3000 }
             initialDelaySeconds: 10

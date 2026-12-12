@@ -76,7 +76,9 @@ services:
       ETHEREUM_BRIDGE: ${ETHEREUM_BRIDGE:-0x0000000000000000000000000000000000000000}
       POLYGON_RPC: ${POLYGON_RPC:-https://polygon-rpc.com}
       POLYGON_BRIDGE: ${POLYGON_BRIDGE:-0x0000000000000000000000000000000000000000}
+      SOLANA_RPC: ${SOLANA_RPC:-https://api.mainnet-beta.solana.com}
       RELAYER_SECRET: ${RELAYER_SECRET:-}
+      ATTESTER_KEYS: ${ATTESTER_KEYS:-}
       ATTESTER_THRESHOLD: ${ATTESTER_THRESHOLD:-2}
     depends_on:
       postgres: { condition: service_healthy }

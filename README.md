@@ -40,6 +40,11 @@ npm run stack:up                # builds the images and starts everything
 docker compose -f docker/docker-compose.yml ps
 ```
 
+The bridge container requires `ATTESTER_KEYS` (or a mounted
+`ATTESTER_KEYS_FILE`) and will exit at startup without them. The EVM bridge is
+not deployed on Testnet, so this is expected unless you are running a bridge
+deployment of your own.
+
 The Compose file builds each image from a sibling checkout. Set `BACKEND_DIR`
 and `FRONTEND_DIR` if your checkouts are somewhere else:
 
@@ -76,11 +81,21 @@ in this repository:
 | Secret                 | Used by    | Keys                                                      |
 | ---------------------- | ---------- | --------------------------------------------------------- |
 | `api-env`              | `api`      | `DATABASE_URL`, `STELLAR_RPC`, `CORS_ORIGINS`, …          |
-| `bridge-env`           | `bridge`   | `DATABASE_URL`, `RELAYER_SECRET`, `ATTESTER_KEYS_FILE`, … |
+| `bridge-env`           | `bridge`   | `DATABASE_URL`, `RELAYER_SECRET`, `ATTESTER_THRESHOLD`, … |
+| `bridge-attester-keys` | `bridge`   | `attester-keys` (mounted file, not plaintext env)         |
 | `indexer-env`          | `indexer`  | `DATABASE_URL`, `STELLAR_EVENT_CONTRACTS`, `RECONCILE_*`  |
 | `relayer-env`          | `relayer`  | `DATABASE_URL`, `STELLAR_RELAYER_SECRET`, `*_RELAYER_PK`  |
 | `postgres-credentials` | `postgres` | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`       |
 | `grafana-env`          | `grafana`  | `GF_SECURITY_ADMIN_PASSWORD`                              |
+
+The bridge mounts `bridge-attester-keys` at `/var/run/stellarpay/attester-keys`
+and reads it through `ATTESTER_KEYS_FILE`, so ed25519 signing keys never appear
+in a Pod's environment:
+
+```bash
+kubectl create secret generic bridge-attester-keys --namespace spg \
+  --from-file=attester-keys=/secure/path/attester-keys.txt
+```
 
 Use Sealed Secrets or the External Secrets Operator in production. Before you
 apply the ingress, replace the placeholder hosts in `kubernetes/07-ingress.yaml`
@@ -92,7 +107,11 @@ Known limits of the current manifests:
   It is suitable for one cluster, not for a managed database.
 - The indexer must stay at one replica: two pods would write the same event
   cursor.
-- There is no HorizontalPodAutoscaler and no PodDisruptionBudget yet.
+- There is no HorizontalPodAutoscaler yet. `api` and `web` have a
+  PodDisruptionBudget; single-replica services deliberately do not.
+- Application images use version tags (`:0.1.0`). Pin them to digests in the
+  deploy workflow once images are published to a registry; this repository
+  cannot invent digests.
 - `terraform/` is a placeholder. No cloud resources are defined.
 
 ## Monitoring

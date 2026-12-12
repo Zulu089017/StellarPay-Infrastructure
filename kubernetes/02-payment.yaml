@@ -26,11 +26,18 @@ spec:
   template:
     metadata: { labels: { app: bridge } }
     spec:
+      terminationGracePeriodSeconds: 30
       containers:
         - name: bridge
           image: ghcr.io/stellarpay/bridge:0.1.0
+          imagePullPolicy: IfNotPresent
           envFrom: [{ secretRef: { name: bridge-env } }]
+          env:
+            # Keys are mounted from a Secret instead of plaintext env vars.
+            - { name: ATTESTER_KEYS_FILE, value: /var/run/stellarpay/attester-keys }
           ports: [{ containerPort: 4100 }]
+          volumeMounts:
+            - { name: attester-keys, mountPath: /var/run/stellarpay, readOnly: true }
           resources:
             requests: { cpu: "200m", memory: "256Mi" }
             limits: { cpu: "1", memory: "1Gi" }
@@ -42,6 +49,13 @@ spec:
             httpGet: { path: /health, port: 4100 }
             initialDelaySeconds: 5
             periodSeconds: 5
+      volumes:
+        - name: attester-keys
+          secret:
+            secretName: bridge-attester-keys
+            defaultMode: 0400
+            items:
+              - { key: attester-keys, path: attester-keys }
 ---
 apiVersion: v1
 kind: Service

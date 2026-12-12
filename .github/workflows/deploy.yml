@@ -39,7 +39,7 @@ jobs:
 
       - name: Check the required Secrets exist
         run: |
-          for secret in api-env bridge-env indexer-env relayer-env postgres-credentials; do
+          for secret in api-env bridge-env bridge-attester-keys indexer-env relayer-env postgres-credentials; do
             kubectl --namespace spg get secret "$secret" >/dev/null || {
               echo "missing secret: $secret"; exit 1;
             }

@@ -1,0 +1,16 @@
+# PodDisruptionBudgets for the multi-replica services. Single-replica
+# services (bridge, indexer, relayer) intentionally have no PDB: a budget of
+# minAvailable: 1 on one replica would block node drains indefinitely.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: api, namespace: spg }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: api } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: web, namespace: spg }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: frontend } }
