@@ -1,28 +1,125 @@
-# StellarPay — Infrastructure
+# StellarPay Infrastructure
 
-This directory contains everything you need to run the StellarPay stack locally
-for development and to deploy it to a Kubernetes cluster for production.
+Deployment and operations for the StellarPay stack: Docker Compose for local
+runs, Kubernetes manifests, Prometheus/Grafana configuration and the deployment
+workflow. This repository holds **no application source code**. The services are
+built and released from their own repositories:
+
+| Service    | Source repository     | Image                 | Port |
+| ---------- | --------------------- | --------------------- | ---- |
+| `api`      | `StellarPay-Backend`  | `stellarpay/api`      | 4000 |
+| `bridge`   | `StellarPay-Backend`  | `stellarpay/bridge`   | 4100 |
+| `indexer`  | `StellarPay-Backend`  | `stellarpay/indexer`  | 4200 |
+| `relayer`  | `StellarPay-Backend`  | `stellarpay/relayer`  | 4300 |
+| `frontend` | `StellarPay-Frontend` | `stellarpay/frontend` | 3000 |
+
+The Dockerfiles live in the application repositories
+(`StellarPay-Backend/docker/*.Dockerfile`, `StellarPay-Frontend/Dockerfile`).
+This repository only orchestrates them.
 
 ## Layout
 
 ```
-infra/
-├── docker-compose.yml        # Full stack: postgres, redis, bridge, relayer, indexer, api, frontend
-├── docker-compose.dev.yml    # Just postgres + redis for local dev
-├── k8s/                      # Kubernetes manifests (one file per service)
-│   ├── 00-namespace.yaml
-│   ├── 01-postgres.yaml
-│   ├── 02-bridge.yaml
-│   ├── 03-relayer.yaml
-│   ├── 04-indexer.yaml
-│   ├── 05-api.yaml
-│   ├── 06-frontend.yaml
-│   ├── 07-ingress.yaml
-│   └── 10-secrets.yaml
-├── terraform/                # (optional) cloud-agnostic infra
-└── scripts/                  # convenience scripts
-    ├── dev-up.sh
-    ├── dev-down.sh
-    ├── build-images.sh
-    └── deploy-k8s.sh
+.
+├── docker/
+│   ├── docker-compose.yml       # full stack
+│   └── docker-compose.dev.yml   # postgres + redis only
+├── kubernetes/                  # one manifest per component
+├── monitoring/
+│   ├── prometheus/              # scrape config + alert rules
+│   └── grafana/                 # datasource and dashboard provisioning
+├── scripts/                     # dev-up, stack-up, build-images, deploy-k8s
+└── terraform/                   # placeholder: no cloud resources defined yet
 ```
+
+## Local stack with Docker
+
+```bash
+cp .env.example .env            # fill in what you need; secrets stay empty
+npm run stack:up                # builds the images and starts everything
+docker compose -f docker/docker-compose.yml ps
+```
+
+The Compose file builds each image from a sibling checkout. Set `BACKEND_DIR`
+and `FRONTEND_DIR` if your checkouts are somewhere else:
+
+```bash
+BACKEND_DIR=$HOME/src/StellarPay-Backend \
+FRONTEND_DIR=$HOME/src/StellarPay-Frontend \
+docker compose --env-file .env -f docker/docker-compose.yml up --build
+```
+
+To use images from a registry instead, set `API_IMAGE`, `BRIDGE_IMAGE`,
+`INDEXER_IMAGE`, `RELAYER_IMAGE` and `FRONTEND_IMAGE` and run
+`docker compose up` without `--build`.
+
+Development dependencies only:
+
+```bash
+npm run dev:up                  # postgres + redis, then start services with npm run dev
+```
+
+Ports: frontend 3000, API 4000, bridge 4100, indexer 4200, relayer 4300, Grafana
+3001, Prometheus 9090.
+
+## Kubernetes
+
+```bash
+kubectl apply -f kubernetes/00-namespace.yaml
+# create the Secrets first (see below), then:
+npm run deploy:k8s
+```
+
+The manifests expect these Secrets in the `spg` namespace. They are never stored
+in this repository:
+
+| Secret                 | Used by    | Keys                                                      |
+| ---------------------- | ---------- | --------------------------------------------------------- |
+| `api-env`              | `api`      | `DATABASE_URL`, `STELLAR_RPC`, `CORS_ORIGINS`, …          |
+| `bridge-env`           | `bridge`   | `DATABASE_URL`, `RELAYER_SECRET`, `ATTESTER_KEYS_FILE`, … |
+| `indexer-env`          | `indexer`  | `DATABASE_URL`, `STELLAR_EVENT_CONTRACTS`, `RECONCILE_*`  |
+| `relayer-env`          | `relayer`  | `DATABASE_URL`, `STELLAR_RELAYER_SECRET`, `*_RELAYER_PK`  |
+| `postgres-credentials` | `postgres` | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`       |
+| `grafana-env`          | `grafana`  | `GF_SECURITY_ADMIN_PASSWORD`                              |
+
+Use Sealed Secrets or the External Secrets Operator in production. Before you
+apply the ingress, replace the placeholder hosts in `kubernetes/07-ingress.yaml`
+and point them at a domain you control.
+
+Known limits of the current manifests:
+
+- Postgres runs as a single-replica StatefulSet with a `ReadWriteOnce` volume.
+  It is suitable for one cluster, not for a managed database.
+- The indexer must stay at one replica: two pods would write the same event
+  cursor.
+- There is no HorizontalPodAutoscaler and no PodDisruptionBudget yet.
+- `terraform/` is a placeholder. No cloud resources are defined.
+
+## Monitoring
+
+`monitoring/prometheus/prometheus.yml` scrapes `/metrics` from the api, bridge,
+relayer and indexer. `monitoring/prometheus/alerts.yml` holds the alert rules
+(the same rules are embedded in `kubernetes/08-monitoring.yaml`). Grafana loads
+the datasource and the `stellarpay.json` dashboard at start.
+
+## Checks
+
+```bash
+npm ci
+npm run validate       # parse every YAML/JSON file and check its required fields
+npm run check:compose  # docker compose config on docker-compose.yml (needs Docker)
+npm run format:check   # prettier
+```
+
+CI runs the same commands. It does not contact a cluster.
+
+## Deploy workflow
+
+`.github/workflows/deploy.yml` is manual (`workflow_dispatch`). It applies the
+manifests to a cluster named by the `KUBE_CONFIG` secret and sets the image tag
+with `kubectl set image`. It requires the `production` environment to be
+approved. It has not been run against a real cluster yet.
+
+## License
+
+Apache-2.0. See [`LICENSE`](LICENSE).

@@ -1,10 +1,11 @@
 # Bridge middleware Deployment.
 #
-# SECRETS: this file must NOT contain credentials. The `payment-env` Secret is
+# SECRETS: this file must NOT contain credentials. The `bridge-env` Secret is
 # referenced below via `envFrom` and must be provisioned out-of-band BEFORE
-# applying this manifest. Required keys (see services/payment/.env.example):
+# applying this manifest. Required keys (see StellarPay-Backend
+# services/payment/.env.example):
 #
-#   DATABASE_URL, ETHEREUM_RPC, POLYGON_RPC, SOLANA_RPC,
+#   DATABASE_URL, ETHEREUM_RPC, POLYGON_RPC,
 #   ETHEREUM_BRIDGE, POLYGON_BRIDGE,
 #   STELLAR_RPC, STELLAR_NETWORK_PASSPHRASE, STELLAR_CONTROLLER,
 #   RELAYER_SECRET (Stellar secret key), ATTESTER_THRESHOLD, LOG_LEVEL,
@@ -14,11 +15,11 @@
 #   plaintext env vars.
 #
 # Provision with:
-#   kubectl create secret generic payment-env --namespace spg --from-env-file=services/payment/.env
+#   kubectl create secret generic bridge-env --namespace spg --from-env-file=.env
 # In production use Sealed Secrets / External Secrets (never plaintext).
 apiVersion: apps/v1
 kind: Deployment
-metadata: { name: payment, namespace: spg }
+metadata: { name: bridge, namespace: spg }
 spec:
   replicas: 1
   selector: { matchLabels: { app: bridge } }
@@ -26,9 +27,9 @@ spec:
     metadata: { labels: { app: bridge } }
     spec:
       containers:
-        - name: payment
-          image: spg/payment:latest
-          envFrom: [{ secretRef: { name: payment-env } }]
+        - name: bridge
+          image: ghcr.io/stellarpay/bridge:0.1.0
+          envFrom: [{ secretRef: { name: bridge-env } }]
           ports: [{ containerPort: 4100 }]
           resources:
             requests: { cpu: "200m", memory: "256Mi" }
@@ -41,3 +42,12 @@ spec:
             httpGet: { path: /health, port: 4100 }
             initialDelaySeconds: 5
             periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata: { name: bridge, namespace: spg }
+spec:
+  selector: { app: bridge }
+  ports:
+    # Prometheus scrapes bridge:4100; the ingress path is not used.
+    - { name: metrics, port: 4100, targetPort: 4100 }

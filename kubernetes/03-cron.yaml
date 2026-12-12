@@ -1,8 +1,9 @@
 # Relayer Deployment.
 #
-# SECRETS: this file must NOT contain credentials. The `cron-env` Secret is
+# SECRETS: this file must NOT contain credentials. The `relayer-env` Secret is
 # referenced below via `envFrom` and must be provisioned out-of-band BEFORE
-# applying this manifest. Required keys (see services/cron/.env.example):
+# applying this manifest. Required keys (see StellarPay-Backend
+# services/cron/.env.example):
 #
 #   DATABASE_URL,
 #   STELLAR_RPC, STELLAR_NETWORK_PASSPHRASE, STELLAR_RELAYER_SECRET,
@@ -11,10 +12,10 @@
 #   POLL_INTERVAL_MS, MAX_RETRIES, LOG_LEVEL
 #
 # Provision with:
-#   kubectl create secret generic cron-env --namespace spg --from-env-file=services/cron/.env
+#   kubectl create secret generic relayer-env --namespace spg --from-env-file=.env
 apiVersion: apps/v1
 kind: Deployment
-metadata: { name: cron, namespace: spg }
+metadata: { name: relayer, namespace: spg }
 spec:
   replicas: 1
   selector: { matchLabels: { app: relayer } }
@@ -22,13 +23,24 @@ spec:
     metadata: { labels: { app: relayer } }
     spec:
       containers:
-        - name: cron
-          image: spg/cron:latest
-          envFrom: [{ secretRef: { name: cron-env } }]
+        - name: relayer
+          image: ghcr.io/stellarpay/relayer:0.1.0
+          envFrom: [{ secretRef: { name: relayer-env } }]
+          ports: [{ containerPort: 4300 }]
           resources:
             requests: { cpu: "200m", memory: "256Mi" }
             limits: { cpu: "1", memory: "1Gi" }
-          # The relayer is a poller with no HTTP surface; k8s restarts it if
-          # the process exits (restartPolicy: Always), so no probe is required
-          # beyond the container exit status. Add a /health endpoint (as the
-          # bridge has) before relying on liveness/readiness probes here.
+          # The relayer polls; it has no request traffic. It does serve
+          # /health and /metrics on its health port (default 4300).
+          livenessProbe:
+            httpGet: { path: /health, port: 4300 }
+            initialDelaySeconds: 20
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata: { name: relayer, namespace: spg }
+spec:
+  selector: { app: relayer }
+  ports:
+    - { name: metrics, port: 4300, targetPort: 4300 }

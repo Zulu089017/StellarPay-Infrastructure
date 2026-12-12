@@ -9,10 +9,11 @@ spec:
     spec:
       containers:
         - name: indexer
-          image: spg/indexer:latest
+          image: ghcr.io/stellarpay/indexer:0.1.0
           # SECRETS: provision an `indexer-env` Secret out-of-band (see
-          # services/indexer/.env.example) containing DATABASE_URL, STELLAR_RPC,
-          # STELLAR_CONTROLLER, ETHEREUM_RPC, ETHEREUM_BRIDGE, etc.
+          # StellarPay-Backend services/indexer/.env.example) containing
+          # DATABASE_URL, STELLAR_RPC, STELLAR_EVENT_CONTRACTS, ETHEREUM_RPC,
+          # ETHEREUM_BRIDGE, RECONCILE_* and ONESEND_KEY (optional).
           envFrom: [{ secretRef: { name: indexer-env } }]
           ports: [{ containerPort: 4200 }]
           resources:
@@ -24,4 +25,7 @@ kind: Service
 metadata: { name: indexer, namespace: spg }
 spec:
   selector: { app: indexer }
-  ports: [{ port: 4200, targetPort: 4200 }]
+  # One replica only: the event cursor must not be written by two pods.
+  ports:
+    - { name: http, port: 80, targetPort: 4200 }
+    - { name: metrics, port: 4200, targetPort: 4200 }

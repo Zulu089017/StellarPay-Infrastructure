@@ -1,0 +1,31 @@
+{
+  "name": "@stellarpay/infrastructure",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deployment and operations for StellarPay: Docker Compose, Kubernetes, monitoring and deploy workflow",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ZuLu0890/StellarPay-Infrastructure.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "check:compose": "docker compose --env-file .env.example -f docker/docker-compose.yml config --quiet && docker compose --env-file .env.example -f docker/docker-compose.dev.yml config --quiet",
+    "format": "prettier --write \"**/*.{yml,yaml,json,md,mjs}\"",
+    "format:check": "prettier --check \"**/*.{yml,yaml,json,md,mjs}\"",
+    "dev:up": "docker compose -f docker/docker-compose.dev.yml up -d",
+    "dev:down": "docker compose -f docker/docker-compose.dev.yml down",
+    "stack:up": "docker compose --env-file .env -f docker/docker-compose.yml up -d --build",
+    "stack:down": "docker compose --env-file .env -f docker/docker-compose.yml down",
+    "build:images": "bash scripts/build-images.sh",
+    "deploy:k8s": "bash scripts/deploy-k8s.sh",
+    "test": "npm run validate"
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3",
+    "yaml": "^2.5.0"
+  }
+}

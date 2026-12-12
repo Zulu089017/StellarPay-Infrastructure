@@ -1,104 +1,174 @@
-version: "3.9"
+# Full StellarPay stack: postgres, redis, api, bridge, indexer, relayer,
+# frontend, prometheus, grafana.
+#
+#   cp ../.env.example ../.env      # fill in the values you need
+#   docker compose --env-file ../.env -f docker-compose.yml up --build
+#
+# Images are built from sibling checkouts of the application repositories.
+# Set BACKEND_DIR / FRONTEND_DIR to their paths, or set *_IMAGE to use images
+# from a registry instead. Both ways work: compose builds only when the image
+# is not present.
+name: stellarpay
+
+x-postgres-url: &postgres-url "postgresql://${POSTGRES_USER:-spg}:${POSTGRES_PASSWORD:-spg}@postgres:5432/${POSTGRES_DB:-spg}"
 
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: spg
-      POSTGRES_PASSWORD: spg
-      POSTGRES_DB: spg
-    ports: ["5432:5432"]
+      POSTGRES_USER: ${POSTGRES_USER:-spg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spg}
+      POSTGRES_DB: ${POSTGRES_DB:-spg}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U spg"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-spg} -d ${POSTGRES_DB:-spg}"]
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
-
-  bridge:
-    build: ../services/payment
-    env_file: ../services/payment/.env
-    environment:
-      DATABASE_URL: postgresql://spg:spg@postgres:54../services/payment
-    depends_on:
-      postgres: { condition: service_healthy }
-    restart: unless-stopped
-
-  relayer:
-    build: ../services/cron
-    env_file: ../services/cron/.env
-    environment:
-      DATABASE_URL: postgresql://spg:spg@postgres:54../services/cron
-    depends_on:
-      postgres: { condition: service_healthy }
-    restart: unless-stopped
-
-  indexer:
-    build: ../services/indexer
-    env_file: ../services/indexer/.env
-    environment:
-      DATABASE_URL: postgresql://spg:spg@postgres:5432/spg
-    ports: ["4200:4200"]
-    depends_on:
-      postgres: { condition: service_healthy }
     restart: unless-stopped
 
   api:
-    build: ../apps/api
-    env_file: ../apps/api/.env
+    image: ${API_IMAGE:-stellarpay/api:local}
+    build:
+      context: ${BACKEND_DIR:-../../StellarPay-Backend}
+      dockerfile: docker/api.Dockerfile
     environment:
-      DATABASE_URL: postgresql://spg:spg@postgres:5432/spg
-    ports: ["4000:4000"]
+      NODE_ENV: production
+      PORT: "4000"
+      DATABASE_URL: *postgres-url
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      STELLAR_RPC: ${STELLAR_RPC:-https://soroban-testnet.stellar.org}
+      STELLAR_NETWORK_PASSPHRASE: ${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}
+      STELLAR_CONTROLLER: ${STELLAR_CONTROLLER:-CDEVH2BOD4SMPNEORPO33A47PWN6A2IBAUETSF6U4XJ6FZ7IMMVMYZUI}
     depends_on:
       postgres: { condition: service_healthy }
+    ports:
+      - "4000:4000"
+    restart: unless-stopped
+
+  bridge:
+    image: ${BRIDGE_IMAGE:-stellarpay/bridge:local}
+    build:
+      context: ${BACKEND_DIR:-../../StellarPay-Backend}
+      dockerfile: docker/bridge.Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "4100"
+      DATABASE_URL: *postgres-url
+      STELLAR_RPC: ${STELLAR_RPC:-https://soroban-testnet.stellar.org}
+      STELLAR_NETWORK_PASSPHRASE: ${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}
+      STELLAR_CONTROLLER: ${STELLAR_CONTROLLER:-CDEVH2BOD4SMPNEORPO33A47PWN6A2IBAUETSF6U4XJ6FZ7IMMVMYZUI}
+      ETHEREUM_RPC: ${ETHEREUM_RPC:-https://eth.llamarpc.com}
+      ETHEREUM_BRIDGE: ${ETHEREUM_BRIDGE:-0x0000000000000000000000000000000000000000}
+      POLYGON_RPC: ${POLYGON_RPC:-https://polygon-rpc.com}
+      POLYGON_BRIDGE: ${POLYGON_BRIDGE:-0x0000000000000000000000000000000000000000}
+      RELAYER_SECRET: ${RELAYER_SECRET:-}
+      ATTESTER_THRESHOLD: ${ATTESTER_THRESHOLD:-2}
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports:
+      - "4100:4100"
+    restart: unless-stopped
+
+  indexer:
+    image: ${INDEXER_IMAGE:-stellarpay/indexer:local}
+    build:
+      context: ${BACKEND_DIR:-../../StellarPay-Backend}
+      dockerfile: docker/indexer.Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "4200"
+      DATABASE_URL: *postgres-url
+      STELLAR_RPC: ${STELLAR_RPC:-https://soroban-testnet.stellar.org}
+      STELLAR_NETWORK_PASSPHRASE: ${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}
+      STELLAR_EVENT_CONTRACTS: ${STELLAR_EVENT_CONTRACTS:-CDEVH2BOD4SMPNEORPO33A47PWN6A2IBAUETSF6U4XJ6FZ7IMMVMYZUI,CCPTC2QKVXFA25CJRRQD7NZZ5WSA27EBWWJH4MFFKSM27SKNKB3H5JQL}
+      STELLAR_POOL: ${STELLAR_POOL:-CCPTC2QKVXFA25CJRRQD7NZZ5WSA27EBWWJH4MFFKSM27SKNKB3H5JQL}
+      ETHEREUM_RPC: ${ETHEREUM_RPC:-https://eth.llamarpc.com}
+      ETHEREUM_BRIDGE: ${ETHEREUM_BRIDGE:-0x0000000000000000000000000000000000000000}
+      API_URL: ${INDEXER_API_URL:-http://api:4000}
+    depends_on:
+      postgres: { condition: service_healthy }
+      api: { condition: service_started }
+    ports:
+      - "4200:4200"
+    restart: unless-stopped
+
+  relayer:
+    image: ${RELAYER_IMAGE:-stellarpay/relayer:local}
+    build:
+      context: ${BACKEND_DIR:-../../StellarPay-Backend}
+      dockerfile: docker/relayer.Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "4300"
+      DATABASE_URL: *postgres-url
+      STELLAR_RPC: ${STELLAR_RPC:-https://soroban-testnet.stellar.org}
+      STELLAR_NETWORK_PASSPHRASE: ${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}
+      STELLAR_RELAYER_SECRET: ${STELLAR_RELAYER_SECRET:-}
+      ETHEREUM_RPC: ${ETHEREUM_RPC:-https://eth.llamarpc.com}
+      ETHEREUM_RELAYER_PK: ${ETHEREUM_RELAYER_PK:-}
+      POLYGON_RPC: ${POLYGON_RPC:-https://polygon-rpc.com}
+      POLYGON_RELAYER_PK: ${POLYGON_RELAYER_PK:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports:
+      - "4300:4300"
     restart: unless-stopped
 
   frontend:
-    build: ../apps/web
-    env_file: ../apps/web/.env.local
+    image: ${FRONTEND_IMAGE:-stellarpay/frontend:local}
+    build:
+      context: ${FRONTEND_DIR:-../../StellarPay-Frontend}
+      dockerfile: Dockerfile
+      args:
+        # Inlined into the client bundle at build time.
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:4000
-    ports: ["3000:3000"]
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
     depends_on:
-      - api
+      api: { condition: service_started }
+    ports:
+      - "3000:3000"
     restart: unless-stopped
 
   prometheus:
     image: prom/prometheus:v2.53.1
-    volumes:
-      - ../monitoring/prometheus:/etc/prometheus:ro
-    ports: ["9090:9090"]
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
-    depends_on:
-      - api
-      - bridge
-      - relayer
-      - indexer
+      - "--storage.tsdb.retention.time=15d"
+    volumes:
+      - ../monitoring/prometheus:/etc/prometheus:ro
+    ports:
+      - "9090:9090"
     restart: unless-stopped
 
   grafana:
     image: grafana/grafana:11.2.0
     environment:
-      # Anonymous read-only access for the public dashboard.
+      # Local development only. Kubernetes uses a `grafana-env` Secret.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
-      GF_SECURITY_ADMIN_PASSWORD: spg-admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-spg-admin}
     volumes:
       - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "3001:3000" # 3000 is taken by the frontend
+      - "3001:3000" # 3000 is used by the frontend
     depends_on:
       - prometheus
     restart: unless-stopped

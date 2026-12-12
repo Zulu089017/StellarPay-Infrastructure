@@ -1,19 +1,36 @@
-version: "3.9"
+# Development dependencies only: postgres and redis.
+#
+#   docker compose -f docker-compose.dev.yml up -d
+#
+# Services are started from their own repositories with `npm run dev`.
+name: stellarpay-dev
 
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: spg
-      POSTGRES_PASSWORD: spg
-      POSTGRES_DB: spg
-    ports: ["5432:5432"]
+      POSTGRES_USER: ${POSTGRES_USER:-spg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spg}
+      POSTGRES_DB: ${POSTGRES_DB:-spg}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-spg} -d ${POSTGRES_DB:-spg}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
   pgdata:

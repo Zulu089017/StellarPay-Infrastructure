@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Validate manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: YAML, JSON and secret checks
+        run: npm run validate
+      - name: Formatting
+        run: npm run format:check
+      - name: Compose interpolation
+        run: |
+          docker compose --env-file .env.example -f docker/docker-compose.yml config --quiet
+          docker compose --env-file .env.example -f docker/docker-compose.dev.yml config --quiet
+      - name: Shell syntax
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done
+      - name: Audit (advisory)
+        run: npm audit --audit-level=high || true

@@ -1,8 +1,8 @@
 # Prometheus + Grafana for the spg namespace.
-# Apply with: kubectl apply -f infra/kubernetes/08-monitoring.yaml
-# Scrape configs live in infra/monitoring/prometheus/prometheus.yml; the
+# Apply with: kubectl apply -f kubernetes/08-monitoring.yaml
+# Scrape configs live in monitoring/prometheus/prometheus.yml; the
 # Grafana datasource + dashboard are provisioned from
-# infra/monitoring/grafana (mounted read-only below).
+# monitoring/grafana (mounted read-only below).
 ---
 apiVersion: v1
 kind: ConfigMap

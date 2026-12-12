@@ -1,7 +1,7 @@
 # Prometheus scrape configuration for StellarPay.
 #
-# Local run:   docker compose -f infra/docker/docker-compose.yml up prometheus grafana
-# Kubernetes:  kubectl apply -f infra/kubernetes/08-monitoring.yaml
+# Local run:   docker compose -f docker/docker-compose.yml up prometheus grafana
+# Kubernetes:  kubectl apply -f kubernetes/08-monitoring.yaml
 #
 # The service names below resolve inside the docker-compose network and the
 # spg Kubernetes namespace respectively. Each service exposes /metrics:

@@ -1,0 +1,65 @@
+name: Deploy to Kubernetes
+
+# Manual only. Requires:
+#   - the `KUBE_CONFIG` secret (base64 kubeconfig for the target cluster);
+#   - approval of the `production` environment;
+#   - the Secrets listed in README.md to exist in the `spg` namespace.
+# This workflow has not been run against a real cluster yet.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to deploy (for example 0.1.0)
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Apply manifests and set image tag
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure kubectl
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          test -n "$KUBE_CONFIG" || { echo "KUBE_CONFIG secret is not set"; exit 1; }
+          mkdir -p "$HOME/.kube"
+          printf '%s' "$KUBE_CONFIG" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+
+      - name: Check the required Secrets exist
+        run: |
+          for secret in api-env bridge-env indexer-env relayer-env postgres-credentials; do
+            kubectl --namespace spg get secret "$secret" >/dev/null || {
+              echo "missing secret: $secret"; exit 1;
+            }
+          done
+
+      - name: Apply manifests
+        run: kubectl apply -f kubernetes/
+
+      - name: Set image tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          kubectl --namespace spg set image deployment/api api=ghcr.io/stellarpay/api:"$TAG"
+          kubectl --namespace spg set image deployment/bridge bridge=ghcr.io/stellarpay/bridge:"$TAG"
+          kubectl --namespace spg set image deployment/indexer indexer=ghcr.io/stellarpay/indexer:"$TAG"
+          kubectl --namespace spg set image deployment/relayer relayer=ghcr.io/stellarpay/relayer:"$TAG"
+          kubectl --namespace spg set image deployment/web web=ghcr.io/stellarpay/frontend:"$TAG"
+
+      - name: Wait for rollout
+        run: |
+          for deployment in api bridge indexer relayer web; do
+            kubectl --namespace spg rollout status "deployment/$deployment" --timeout=180s
+          done

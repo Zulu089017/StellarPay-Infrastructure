@@ -9,20 +9,28 @@ spec:
     spec:
       containers:
         - name: web
-          image: spg/web:latest
+          # The frontend is normally served by Vercel. This manifest is for
+          # clusters that host it themselves.
+          image: ghcr.io/stellarpay/frontend:0.1.0
           env:
-            # PLACEHOLDER: no hosted API exists yet (api.spg.xyz has no DNS
-            # record). Point this at the real API origin once it is deployed.
+            # PLACEHOLDER: replace with the origin that serves the API
+            # (API_URL below) before applying.
             - name: NEXT_PUBLIC_API_URL
-              value: https://api.spg.xyz
+              value: https://api.example.org
             - name: NEXT_PUBLIC_STELLAR_RPC
-              value: https://horizon.stellar.org
+              value: https://horizon-testnet.stellar.org
+            - name: NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE
+              value: Test SDF Network ; September 2015
             - name: NEXT_PUBLIC_STELLAR_CONTROLLER
-              value: "C..."
+              value: CDEVH2BOD4SMPNEORPO33A47PWN6A2IBAUETSF6U4XJ6FZ7IMMVMYZUI
           ports: [{ containerPort: 3000 }]
           resources:
             requests: { cpu: "100m", memory: "256Mi" }
             limits: { cpu: "500m", memory: "512Mi" }
+          readinessProbe:
+            httpGet: { path: /, port: 3000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
 ---
 apiVersion: v1
 kind: Service
