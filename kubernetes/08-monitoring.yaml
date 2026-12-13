@@ -40,39 +40,181 @@ kind: ConfigMap
 metadata: { name: prometheus-alerts, namespace: spg }
 data:
   alerts.yml: |
+    # Alerting rules for StellarPay (mirrors docs/monitoring.md).
+    # Keep this file in sync with the prometheus-alerts ConfigMap in
+    # kubernetes/08-monitoring.yaml.
     groups:
+      - name: spg-availability
+        rules:
+          - alert: ServiceDown
+            expr: up{job=~"spg-(api|bridge|relayer|indexer)"} == 0
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "{{ $labels.job }} is down"
+              description: "Prometheus has failed to scrape {{ $labels.job }} for 2 minutes."
+
       - name: spg-bridge
         rules:
           - alert: BridgeMintsStalled
             expr: increase(bridge_mints_total[5m]) == 0 and bridge_pending_queue_size > 0
             for: 5m
-            labels: { severity: critical }
+            labels:
+              severity: critical
             annotations:
               summary: "Mint queue is not draining"
+              description: "bridge_pending_queue_size is above zero but no mints completed in the last 5 minutes."
+
           - alert: BridgeAttestationErrors
             expr: increase(bridge_attest_errors_total[5m]) > 0
             for: 2m
-            labels: { severity: critical }
+            labels:
+              severity: critical
             annotations:
               summary: "Bridge attestation errors detected"
+              description: "Attester signing is failing; wraps will not complete."
+
+          - alert: BridgeQuorumFailures
+            expr: increase(bridge_quorum_failures_total[10m]) > 0
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Mint could not reach attester quorum"
+              description: "An attempt collected fewer signatures than ATTESTER_THRESHOLD."
+
+          - alert: BridgeMintFailureSpike
+            expr: increase(bridge_mint_failures_total[5m]) > 3
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Multiple mint submissions failed"
+              description: "More than 3 mint submissions failed in 5 minutes."
+
+          - alert: BridgeEventLag
+            expr: bridge_event_lag_seconds > 120
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "No source-chain events observed recently"
+              description: "The bridge has not observed a Locked/Burned event for more than 120 seconds."
+
+          - alert: BridgeQueueBacklog
+            expr: bridge_pending_queue_size > 25
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Bridge mint queue backlog"
+              description: "Pending mint queue has been above 25 for 10 minutes."
+
+          - alert: BridgePendingReleases
+            expr: bridge_pending_releases > 0
+            for: 30m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Unwraps are waiting for an EVM release"
+              description: "At least one unwrap has been pending release for 30 minutes."
+
+          - alert: BridgeReleaseFailures
+            expr: increase(bridge_release_failures_total[10m]) > 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "EVM release failures detected"
+              description: "A release attempt failed (excluding replay-detected successes)."
+
+      - name: spg-relayer
+        rules:
+          - alert: RelayerSubmissionsStalled
+            expr: increase(relayer_submissions_total[10m]) == 0 and relayer_pending_queue_size > 0
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Relayer is not draining its queue"
+              description: "Jobs are queued but no transactions were submitted in 10 minutes."
+
           - alert: RelayerFailureSpike
             expr: increase(relayer_failures_total[5m]) > 3
             for: 5m
-            labels: { severity: warning }
+            labels:
+              severity: warning
             annotations:
               summary: "Relayer failure spike"
+              description: "More than 3 relayer submission failures in 5 minutes."
+
+          - alert: RelayerQueueBacklog
+            expr: relayer_pending_queue_size > 100
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Relayer queue backlog"
+              description: "More than 100 jobs have been waiting in the relayer queue for 10 minutes."
+
+      - name: spg-indexer
+        rules:
           - alert: IndexerLag
             expr: indexer_lag_seconds{chain="ethereum"} > 60
             for: 5m
-            labels: { severity: warning }
+            labels:
+              severity: warning
             annotations:
               summary: "Indexer lagging behind chain tip"
+              description: "EVM indexer is more than 60 blocks behind for 5 minutes."
+
+          - alert: IndexerErrors
+            expr: increase(indexer_errors_total[5m]) > 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Indexer polling or parsing errors"
+              description: "The indexer reported at least one poll/parse failure in 5 minutes."
+
+          - alert: ReconcileMismatch
+            expr: increase(indexer_reconcile_mismatches_total[5m]) > 0
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Cross-system invariant mismatch"
+              description: "The reconciler detected a backing or causality mismatch (X-1…X-4)."
+
+      - name: spg-api
+        rules:
           - alert: Api5xxRate
             expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 1) > 0.05
             for: 5m
-            labels: { severity: warning }
+            labels:
+              severity: warning
             annotations:
               summary: "API 5xx rate above 5%"
+              description: "The API is returning 5xx responses at an elevated rate."
+
+          - alert: ApiLatencyP95
+            expr: histogram_quantile(0.95, sum(rate(http_request_duration_ms_bucket[5m])) by (le)) > 500
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "API p95 latency above 500 ms"
+              description: "The API p95 latency has exceeded 500 ms for 10 minutes."
+
+          - alert: ApiRateLimitSpike
+            expr: increase(http_ratelimit_hits_total[5m]) > 100
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Elevated API rate limiting"
+              description: "More than 100 requests were rejected by the rate limiter in 5 minutes."
 ---
 apiVersion: apps/v1
 kind: Deployment

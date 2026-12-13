@@ -119,14 +119,16 @@ Known limits of the current manifests:
 
 `monitoring/prometheus/prometheus.yml` scrapes `/metrics` from the api, bridge,
 relayer and indexer. `monitoring/prometheus/alerts.yml` holds the alert rules
-(the same rules are embedded in `kubernetes/08-monitoring.yaml`). Grafana loads
-the datasource and the `stellarpay.json` dashboard at start.
+(the same rules are embedded in `kubernetes/08-monitoring.yaml`): service
+availability, bridge queue/quorum/release failures, relayer backlog, indexer
+lag/errors, reconciliation mismatches, and API 5xx/latency/rate-limit alerts.
+Grafana loads the datasource and the `stellarpay.json` dashboard at start.
 
 ## Checks
 
 ```bash
 npm ci
-npm run validate       # parse every YAML/JSON file and check its required fields
+npm run validate       # parse YAML/JSON, check required fields, compare alert copies
 npm run check:compose  # docker compose config on docker-compose.yml (needs Docker)
 npm run format:check   # prettier
 ```

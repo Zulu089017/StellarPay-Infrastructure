@@ -6,13 +6,15 @@
 //   2. every Kubernetes document has apiVersion, kind and metadata.name;
 //   3. every Compose service declares an image or a build context;
 //   4. every JSON file parses (Grafana dashboards and provisioning);
-//   5. .env.example has no non-empty secret value.
+//   5. .env.example has no non-empty secret value;
+//   6. the Kubernetes alert ConfigMap matches monitoring/prometheus/alerts.yml.
 //
 // Exits with status 1 and a list of problems when a check fails.
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { parseAllDocuments } from "yaml";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -105,6 +107,45 @@ try {
   }
 } catch (error) {
   problems.push(`.env.example: ${error.message}`);
+}
+
+// 6. The alert config is duplicated for Docker and Kubernetes. Parse both and
+//    compare structurally so formatting changes cannot hide drift.
+try {
+  const rulesPath = path.join(root, "monitoring/prometheus/alerts.yml");
+  const rulesDoc = parseAllDocuments(readFileSync(rulesPath, "utf8"))[0];
+  if (!rulesDoc || rulesDoc.errors.length > 0) {
+    problems.push(`monitoring/prometheus/alerts.yml: ${rulesDoc?.errors[0]?.message ?? "empty"}`);
+  } else {
+    const k8sDocs = parseAllDocuments(
+      readFileSync(path.join(root, "kubernetes/08-monitoring.yaml"), "utf8"),
+    )
+      .filter((doc) => doc.errors.length === 0)
+      .map((doc) => doc.toJS())
+      .filter(Boolean);
+    const configMap = k8sDocs.find(
+      (doc) => doc.kind === "ConfigMap" && doc.metadata?.name === "prometheus-alerts",
+    );
+    const embedded = configMap?.data?.["alerts.yml"];
+    if (typeof embedded !== "string") {
+      problems.push("kubernetes/08-monitoring.yaml: missing prometheus-alerts ConfigMap");
+    } else {
+      const embeddedDoc = parseAllDocuments(embedded)[0];
+      if (!embeddedDoc || embeddedDoc.errors.length > 0) {
+        problems.push(
+          `kubernetes/08-monitoring.yaml: invalid embedded alerts.yml: ${
+            embeddedDoc?.errors[0]?.message ?? "empty"
+          }`,
+        );
+      } else if (!isDeepStrictEqual(embeddedDoc.toJS(), rulesDoc.toJS())) {
+        problems.push(
+          "kubernetes/08-monitoring.yaml: embedded alerts.yml is out of sync with monitoring/prometheus/alerts.yml",
+        );
+      }
+    }
+  }
+} catch (error) {
+  problems.push(`alert sync check: ${error.message}`);
 }
 
 if (problems.length > 0) {
