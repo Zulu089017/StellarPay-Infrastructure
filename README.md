@@ -107,8 +107,9 @@ Known limits of the current manifests:
   It is suitable for one cluster, not for a managed database.
 - The indexer must stay at one replica: two pods would write the same event
   cursor.
-- There is no HorizontalPodAutoscaler yet. `api` and `web` have a
-  PodDisruptionBudget; single-replica services deliberately do not.
+- `api` and `web` have both a PodDisruptionBudget and an HPA
+  (`kubernetes/10-hpa.yaml`, CPU 70%, requires metrics-server). Single-replica
+  services deliberately have neither.
 - Application images use version tags (`:0.1.0`). Pin them to digests in the
   deploy workflow once images are published to a registry; this repository
   cannot invent digests.

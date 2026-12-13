@@ -28,5 +28,5 @@ jobs:
       - name: Shell syntax
         run: |
           for script in scripts/*.sh; do bash -n "$script"; done
-      - name: Audit (advisory)
-        run: npm audit --audit-level=high || true
+      - name: Audit dependencies (fails on high/critical)
+        run: npm audit --audit-level=high
