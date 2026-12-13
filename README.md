@@ -3,7 +3,12 @@
 Deployment and operations for the StellarPay stack: Docker Compose for local
 runs, Kubernetes manifests, Prometheus/Grafana configuration and the deployment
 workflow. This repository holds **no application source code**. The services are
-built and released from their own repositories:
+built and released from their own repositories.
+
+- License: Apache-2.0
+- Status: **testnet, pre-audit**. The manifests have not been applied to a
+  cluster; `terraform/` is a placeholder and the bridge requires a deployment
+  that does not exist yet.
 
 | Service    | Source repository     | Image                 | Port |
 | ---------- | --------------------- | --------------------- | ---- |
@@ -118,11 +123,12 @@ Known limits of the current manifests:
 ## Monitoring
 
 `monitoring/prometheus/prometheus.yml` scrapes `/metrics` from the api, bridge,
-relayer and indexer. `monitoring/prometheus/alerts.yml` holds the alert rules
+relayer and indexer. `monitoring/prometheus/alerts.yml` holds **18** alert rules
 (the same rules are embedded in `kubernetes/08-monitoring.yaml`): service
-availability, bridge queue/quorum/release failures, relayer backlog, indexer
-lag/errors, reconciliation mismatches, and API 5xx/latency/rate-limit alerts.
-Grafana loads the datasource and the `stellarpay.json` dashboard at start.
+availability, bridge queue/quorum/attestation/release failures, relayer backlog,
+indexer lag/errors, reconciliation mismatches, and API 5xx/latency/rate-limit
+alerts. `npm run validate` fails if the two copies drift. Grafana loads the
+datasource and the `stellarpay.json` dashboard at start.
 
 ## Checks
 
@@ -133,7 +139,20 @@ npm run check:compose  # docker compose config on docker-compose.yml (needs Dock
 npm run format:check   # prettier
 ```
 
-CI runs the same commands. It does not contact a cluster.
+CI is configured to run the same commands plus `npm audit --audit-level=high`,
+which is blocking. It does not contact a cluster. The first GitHub Actions run
+is still pending.
+
+## Security
+
+- Dependabot tracks npm packages and GitHub Actions.
+- `npm audit` reports 0 high/critical as of 2026-12-13.
+- Report vulnerabilities through [`SECURITY.md`](SECURITY.md), not public
+  issues. Community participation follows
+  [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+- Cluster access, registry digests and ingress DNS remain unconfigured; the
+  remaining gates are in
+  [`release-checklist.md`](https://github.com/Zulu089017/StellarPay-Documentation/blob/main/release-checklist.md).
 
 ## Deploy workflow
 
