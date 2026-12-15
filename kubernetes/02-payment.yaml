@@ -16,7 +16,14 @@
 #
 # Provision with:
 #   kubectl create secret generic bridge-env --namespace spg --from-env-file=.env
-# In production use Sealed Secrets / External Secrets (never plaintext).
+#
+# The attester signing keys are NOT part of bridge-env in production. They are
+# mounted read-only (defaultMode 0400) from a separate Secret and read via
+# ATTESTER_KEYS_FILE:
+#   kubectl create secret generic bridge-attester-keys --namespace spg \
+#     --from-file=attester-keys=/secure/path/attester-keys.txt
+# Provision both out-of-band with Sealed Secrets / External Secrets. Never put
+# attester secret keys in plaintext env vars or commit them to this manifest.
 apiVersion: apps/v1
 kind: Deployment
 metadata: { name: bridge, namespace: spg }
