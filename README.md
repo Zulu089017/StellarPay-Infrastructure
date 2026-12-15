@@ -142,14 +142,13 @@ npm run check:compose  # docker compose config on docker-compose.yml (needs Dock
 npm run format:check   # prettier
 ```
 
-CI is configured to run the same commands plus `npm audit --audit-level=high`,
-which is blocking. It does not contact a cluster. The first GitHub Actions run
-is still pending.
+CI runs the same commands plus `npm audit --audit-level=high`, which is
+blocking, on every push and pull request. It does not contact a cluster.
 
 ## Security
 
 - Dependabot tracks npm packages and GitHub Actions.
-- `npm audit` reports 0 high/critical as of 2026-12-13.
+- `npm audit` reports 0 vulnerabilities as of 2026-12-15.
 - Report vulnerabilities through [`SECURITY.md`](SECURITY.md), not public
   issues. Community participation follows
   [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
