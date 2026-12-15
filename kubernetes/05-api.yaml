@@ -28,7 +28,8 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 15
           readinessProbe:
-            httpGet: { path: /health, port: 4000 }
+            # /ready also verifies the database connection.
+            httpGet: { path: /ready, port: 4000 }
             initialDelaySeconds: 5
             periodSeconds: 10
 ---

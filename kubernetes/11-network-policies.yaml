@@ -1,0 +1,80 @@
+# Ingress network policies for the spg namespace.
+#
+# Default-deny ingress, then allow only the paths the stack needs:
+#   - postgres:5432 from the application services;
+#   - api:4000 from the ingress controller, Prometheus and internal callers;
+#   - web:3000 from the ingress controller;
+#   - /metrics ports from Prometheus.
+#
+# Ingress controller namespace is assumed to be `ingress-nginx`; adjust the
+# namespaceSelector if your controller runs elsewhere. Egress is intentionally
+# not restricted here — enforce outbound allowlists at the CNI/cloud firewall.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny-ingress, namespace: spg }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-postgres-from-apps, namespace: spg }
+spec:
+  podSelector: { matchLabels: { app: postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [api, bridge, indexer, relayer]
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-api-ingress, namespace: spg }
+spec:
+  podSelector: { matchLabels: { app: api } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [prometheus, indexer, bridge, relayer]
+      ports:
+        - { protocol: TCP, port: 4000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-web-ingress, namespace: spg }
+spec:
+  podSelector: { matchLabels: { app: frontend } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+      ports:
+        - { protocol: TCP, port: 3000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-metrics-scrape, namespace: spg }
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [bridge, relayer, indexer]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: prometheus } }
+      ports:
+        - { protocol: TCP, port: 4100 }
+        - { protocol: TCP, port: 4200 }
+        - { protocol: TCP, port: 4300 }

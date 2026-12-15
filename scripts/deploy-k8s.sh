@@ -15,7 +15,7 @@ echo "context: $(kubectl config current-context)"
 kubectl apply -f "$ROOT/kubernetes/00-namespace.yaml"
 
 missing=0
-for secret in api-env bridge-env indexer-env relayer-env postgres-credentials; do
+for secret in api-env bridge-env bridge-attester-keys indexer-env relayer-env postgres-credentials grafana-env; do
   if ! kubectl --namespace "$NAMESPACE" get secret "$secret" >/dev/null 2>&1; then
     echo "missing secret: $secret" >&2
     missing=1

@@ -216,6 +216,13 @@ data:
               summary: "Elevated API rate limiting"
               description: "More than 100 requests were rejected by the rate limiter in 5 minutes."
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: prometheus-data, namespace: spg }
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources: { requests: { storage: 20Gi } }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata: { name: prometheus, namespace: spg }
@@ -235,12 +242,15 @@ spec:
           volumeMounts:
             - { name: config, mountPath: /etc/prometheus/prometheus.yml, subPath: prometheus.yml }
             - { name: alerts, mountPath: /etc/prometheus/alerts.yml, subPath: alerts.yml }
+            - { name: data, mountPath: /prometheus }
           resources:
             requests: { cpu: "100m", memory: "256Mi" }
             limits: { cpu: "1", memory: "1Gi" }
       volumes:
         - { name: config, configMap: { name: prometheus-config } }
         - { name: alerts, configMap: { name: prometheus-alerts } }
+        - name: data
+          persistentVolumeClaim: { claimName: prometheus-data }
 ---
 apiVersion: v1
 kind: Service
@@ -261,9 +271,10 @@ spec:
       containers:
         - name: grafana
           image: grafana/grafana:11.2.0
+          envFrom: [{ secretRef: { name: grafana-env } }]
           env:
-            # Anonymous read-only access for the public dashboard; admin
-            # creds come from a `grafana-env` Secret in production.
+            # Anonymous read-only access for dashboards; admin credentials
+            # (GF_SECURITY_ADMIN_PASSWORD) come from the grafana-env Secret.
             - { name: GF_AUTH_ANONYMOUS_ENABLED, value: "true" }
             - { name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: "Viewer" }
           ports: [{ containerPort: 3000 }]

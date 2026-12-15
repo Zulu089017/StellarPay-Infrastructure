@@ -7,8 +7,8 @@ built and released from their own repositories.
 
 - License: Apache-2.0
 - Status: **testnet, pre-audit**. The manifests have not been applied to a
-  cluster; `terraform/` is a placeholder and the bridge requires a deployment
-  that does not exist yet.
+  cluster, no Terraform configuration is shipped yet, and the bridge requires a
+  deployment that does not exist yet.
 
 | Service    | Source repository     | Image                 | Port |
 | ---------- | --------------------- | --------------------- | ---- |
@@ -33,8 +33,7 @@ This repository only orchestrates them.
 ├── monitoring/
 │   ├── prometheus/              # scrape config + alert rules
 │   └── grafana/                 # datasource and dashboard provisioning
-├── scripts/                     # dev-up, stack-up, build-images, deploy-k8s
-└── terraform/                   # placeholder: no cloud resources defined yet
+└── scripts/                     # dev-up, stack-up, build-images, deploy-k8s
 ```
 
 ## Local stack with Docker
@@ -118,7 +117,11 @@ Known limits of the current manifests:
 - Application images use version tags (`:0.1.0`). Pin them to digests in the
   deploy workflow once images are published to a registry; this repository
   cannot invent digests.
-- `terraform/` is a placeholder. No cloud resources are defined.
+- Network policies (`kubernetes/11-network-policies.yaml`) default-deny ingress
+  and allow only the required app, database, Prometheus and ingress paths.
+  Egress is not restricted by these manifests; enforce external egress
+  allowlists at the CNI or cloud firewall layer.
+- No Terraform/cloud provisioning code is included in this repository.
 
 ## Monitoring
 

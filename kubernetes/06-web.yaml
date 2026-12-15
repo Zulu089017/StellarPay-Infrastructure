@@ -15,8 +15,10 @@ spec:
           image: ghcr.io/stellarpay/frontend:0.1.0
           imagePullPolicy: IfNotPresent
           env:
-            # PLACEHOLDER: replace with the origin that serves the API
-            # (API_URL below) before applying.
+            # NEXT_PUBLIC_* values are inlined into the browser bundle at image
+            # build time. Build the image with --build-arg NEXT_PUBLIC_API_URL
+            # set to the public API origin; these runtime entries are only
+            # consumed by code that reads process.env on the server.
             - name: NEXT_PUBLIC_API_URL
               value: https://api.example.org
             - name: NEXT_PUBLIC_STELLAR_RPC
