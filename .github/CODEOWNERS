@@ -1,0 +1,8 @@
+# CODEOWNERS — default reviewers for StellarPay Infrastructure
+*                               @ZuLu0890
+/kubernetes/                    @ZuLu0890
+/docker/                        @ZuLu0890
+/monitoring/                    @ZuLu0890
+/scripts/                       @ZuLu0890
+/.github/                       @ZuLu0890
+SECURITY.md                     @ZuLu0890
