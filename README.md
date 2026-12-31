@@ -148,7 +148,13 @@ blocking, on every push and pull request. It does not contact a cluster.
 ## Security
 
 - Dependabot tracks npm packages and GitHub Actions.
-- `npm audit` reports 0 vulnerabilities as of 2026-12-15.
+- `npm audit` reports 0 vulnerabilities as of 2026-12-31.
+- CodeQL analyzes the repository scripts; `CODEOWNERS` assigns review to
+  `@ZuLu0890` and workflow actions are pinned to commit SHAs.
+- Branch protection (`main`), secret scanning, push protection, Dependabot
+  alerts and read-only default workflow permissions are enabled and verified.
+  The `production` environment allows deployments from `main` only; required
+  reviewers is not set because the sole maintainer cannot self-review.
 - Report vulnerabilities through [`SECURITY.md`](SECURITY.md), not public
   issues. Community participation follows
   [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
